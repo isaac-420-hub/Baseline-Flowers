@@ -8,7 +8,7 @@ import { ArrowRight } from "lucide-react";
 const OCCASIONS = [
   { title: "Birthday", description: "Bright, cheerful arrangements to celebrate another year.", image: "/images/home/Birthday.webp", href: "/shop?occasion=birthday" },
   { title: "Love & Romance", description: "Timeless blooms for the moments that speak from the heart.", image: "/images/home/Love.webp", href: "/shop?occasion=love" },
-  { title: "Get Well", description: "Uplifting flowers to bring warmth and comfort during recovery.", image: "/images/Get-Well.webp", href: "/shop?occasion=get-well" },
+  { title: "Get Well", description: "Uplifting flowers to bring warmth and comfort during recovery.", image: "/images/home/Get-Well.webp", href: "/shop?occasion=get-well" },
   { title: "Sympathy", description: "Gentle, respectful arrangements for times of loss.", image: "/images/home/Sympathy.webp", href: "/sympathy" },
 ];
 

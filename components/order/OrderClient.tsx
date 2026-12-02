@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Package, Truck, MapPin, MessageSquare, User, Check, ArrowLeft,
-  ArrowRight, Info, Phone, ShoppingBag, RotateCcw, Edit3,
+  ArrowRight, Info, Phone, ShoppingBag, RotateCcw, Edit3, ChevronDown,
 } from "lucide-react";
 
 import { PRODUCTS, type Product, type ProductSize } from "@/data/products";
@@ -34,6 +34,148 @@ const SIZE_DESCRIPTIONS: Record<ProductSize["label"], string> = {
   Premium: "The most generous size for a standout gesture.",
 };
 
+/* ============================================================
+   Custom glass product dropdown (replaces native <select>)
+   ============================================================ */
+function ProductSelect({
+  value,
+  onChange,
+  describedBy,
+}: {
+  value: string;
+  onChange: (id: string) => void;
+  describedBy?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const selected = PRODUCTS.find((p) => p.id === value) ?? PRODUCTS[0];
+
+  // Close on outside click / Escape
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setOpen(false); buttonRef.current?.focus(); }
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  // Focus the selected option when opened
+  useEffect(() => {
+    if (open) {
+      listRef.current?.querySelector<HTMLElement>('[data-selected="true"]')?.focus();
+    }
+  }, [open]);
+
+  const onButtonKey = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      setOpen(true);
+    }
+  };
+
+  const onItemKey = (e: React.KeyboardEvent, index: number) => {
+    const items = listRef.current?.querySelectorAll<HTMLElement>('[role="option"]');
+    if (!items) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); items[Math.min(index + 1, items.length - 1)].focus(); }
+    if (e.key === "ArrowUp") { e.preventDefault(); items[Math.max(index - 1, 0)].focus(); }
+    if (e.key === "Home") { e.preventDefault(); items[0].focus(); }
+    if (e.key === "End") { e.preventDefault(); items[items.length - 1].focus(); }
+  };
+
+  const choose = (id: string) => {
+    onChange(id);
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={onButtonKey}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-describedby={describedBy}
+        className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm backdrop-blur-md transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF6F0] ${
+          open
+            ? "border-[#EAD9C7]/60 bg-[#FAF6F0]/10"
+            : "border-[#FAF6F0]/15 bg-[#3D5746] hover:border-[#FAF6F0]/35 dark:bg-[#26312A]"
+        }`}
+      >
+        <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg ring-1 ring-[#FAF6F0]/15">
+          <Image src={selected.image} alt="" fill sizes="36px" className="object-cover" />
+        </span>
+        <span className="flex-1 truncate font-medium text-[#FAF6F0]">{selected.name}</span>
+        <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.25 }}>
+          <ChevronDown className="h-4 w-4 text-[#FAF6F0]/60" aria-hidden />
+        </motion.span>
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.ul
+            ref={listRef}
+            role="listbox"
+            aria-label="Choose an arrangement"
+            initial={{ opacity: 0, y: -8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.98 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute left-0 right-0 z-40 mt-2 max-h-72 overflow-y-auto rounded-2xl border border-[#FAF6F0]/15 bg-[#3D5746]/95 p-2 shadow-2xl backdrop-blur-xl dark:bg-[#26312A]/95"
+          >
+            {PRODUCTS.map((p, i) => {
+              const isSel = p.id === value;
+              return (
+                <motion.li
+                  key={p.id}
+                  role="option"
+                  aria-selected={isSel}
+                  data-selected={isSel}
+                  tabIndex={-1}
+                  initial={{ opacity: 0, x: -6 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.2, delay: i * 0.02 }}
+                  onClick={() => choose(p.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(p.id); }
+                    else onItemKey(e, i);
+                  }}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#FAF6F0] ${
+                    isSel
+                      ? "bg-[#C2603F]/20 text-[#FAF6F0]"
+                      : "text-[#FAF6F0]/80 hover:bg-[#FAF6F0]/10 hover:text-[#FAF6F0]"
+                  }`}
+                >
+                  <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-md ring-1 ring-[#FAF6F0]/10">
+                    <Image src={p.image} alt="" fill sizes="32px" className="object-cover" />
+                  </span>
+                  <span className="flex-1 truncate">{p.name}</span>
+                  {isSel && <Check className="h-4 w-4 text-[#EAD9C7]" strokeWidth={3} aria-hidden />}
+                </motion.li>
+              );
+            })}
+          </motion.ul>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/* ============================================================
+   Main order flow
+   ============================================================ */
 export default function OrderClient() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -56,16 +198,13 @@ export default function OrderClient() {
   const today = usePhoenixDate();
   const [date, setDate] = useState("");
 
-  // Initialise date once today resolves (client only)
   useEffect(() => {
     if (today && !date) setDate(today);
   }, [today, date]);
 
   const [recipientName, setRecipientName] = useState("");
   const [address, setAddress] = useState("");
-
   const [message, setMessage] = useState("");
-
   const [customerName, setCustomerName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -97,20 +236,14 @@ export default function OrderClient() {
     const errs: Record<string, string> = {};
     if (!recipientName.trim()) errs.recipientName = "Recipient name is required.";
 
-    if (!date) {
-      errs.date = "Please choose a date.";
-    } else if (isPastDate(date)) {
-      errs.date = "That date has already passed.";
-    } else if (isSunday(date)) {
-      errs.date = "We are closed on Sundays. Please choose another day.";
-    }
+    if (!date) errs.date = "Please choose a date.";
+    else if (isPastDate(date)) errs.date = "That date has already passed.";
+    else if (isSunday(date)) errs.date = "We are closed on Sundays. Please choose another day.";
 
     if (method === "delivery") {
-      if (!zip.trim()) {
-        errs.zip = "Delivery ZIP code is required.";
-      } else if (!isZipFormatValid(zip)) {
-        errs.zip = "Please enter a 5-digit ZIP code.";
-      } else if (!isValidDeliveryZip(zip)) {
+      if (!zip.trim()) errs.zip = "Delivery ZIP code is required.";
+      else if (!isZipFormatValid(zip)) errs.zip = "Please enter a 5-digit ZIP code.";
+      else if (!isValidDeliveryZip(zip)) {
         setZipOutside(true);
         setZipError("This ZIP is outside our current delivery area.");
         errs.zip = "This ZIP is outside our current delivery area.";
@@ -118,9 +251,7 @@ export default function OrderClient() {
         setZipOutside(false);
         setZipError(null);
       }
-      if (!address.trim() && !errs.zip) {
-        errs.address = "Delivery address is required.";
-      }
+      if (!address.trim() && !errs.zip) errs.address = "Delivery address is required.";
     }
 
     setErrors(errs);
@@ -129,9 +260,7 @@ export default function OrderClient() {
 
   const validateStep3 = (): boolean => {
     const errs: Record<string, string> = {};
-    if (message.length > MAX_MESSAGE) {
-      errs.message = `Message must be ${MAX_MESSAGE} characters or fewer.`;
-    }
+    if (message.length > MAX_MESSAGE) errs.message = `Message must be ${MAX_MESSAGE} characters or fewer.`;
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -261,18 +390,20 @@ export default function OrderClient() {
                   <h2 className="font-display text-2xl font-medium sm:text-3xl">Choose Your Arrangement</h2>
                   <p className="mt-2 text-sm text-[#FAF6F0]/70">Select the arrangement and size you&apos;d like to request.</p>
 
-                  <label className="mt-6 block">
-                    <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#EAD9C7]">Arrangement</span>
-                    <select
-                      value={productId}
-                      onChange={(e) => setProductId(e.target.value)}
-                      aria-describedby={errors.product ? "err-product" : undefined}
-                      className="mt-2 w-full rounded-xl border border-[#FAF6F0]/15 bg-[#3D5746] px-4 py-3 text-sm text-[#FAF6F0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF6F0] dark:bg-[#26312A]"
-                    >
-                      {PRODUCTS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    </select>
+                  {/* ✅ Custom dropdown instead of native select */}
+                  <div className="mt-6">
+                    <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#EAD9C7]">
+                      Arrangement
+                    </span>
+                    <div className="mt-2">
+                      <ProductSelect
+                        value={productId}
+                        onChange={setProductId}
+                        describedBy={errors.product ? "err-product" : undefined}
+                      />
+                    </div>
                     {errors.product && <p id="err-product" className="mt-2 text-xs text-[#C2603F]">{errors.product}</p>}
-                  </label>
+                  </div>
 
                   <div className="mt-6 flex gap-4 rounded-2xl border border-[#FAF6F0]/10 bg-[#FAF6F0]/5 p-4">
                     <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl">
